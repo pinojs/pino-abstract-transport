@@ -556,3 +556,120 @@ test('support Transform streams', async (t) => {
 
   await plan
 })
+
+test('does not define flush when opts.flush is omitted', async () => {
+  const stream = build(function () {})
+  assert.equal(stream.flush, undefined)
+  stream.end()
+})
+
+test('flush logic with callback', async (t) => {
+  const plan = tspl(t, { plan: 4 })
+  let flushed = 0
+
+  const stream = build(function (source) {
+    source.resume()
+  }, {
+    flush (cb) {
+      flushed++
+      process.nextTick(cb)
+    }
+  })
+
+  await new Promise((resolve) => {
+    stream.flush((err) => {
+      plan.equal(err, undefined)
+      plan.equal(flushed, 1)
+      resolve()
+    })
+  })
+
+  await stream.flush()
+  plan.equal(flushed, 2)
+
+  const failingStream = build(function (source) {
+    source.resume()
+  }, {
+    flush (cb) {
+      process.nextTick(cb, new Error('flush failed'))
+    }
+  })
+
+  await assert.rejects(() => failingStream.flush(), /flush failed/)
+  plan.ok('rejected on callback error')
+
+  stream.end()
+  failingStream.end()
+  await plan
+})
+
+test('flush with promises', async (t) => {
+  const plan = tspl(t, { plan: 4 })
+  let flushed = 0
+
+  const stream = build(function (source) {
+    source.resume()
+  }, {
+    async flush () {
+      flushed++
+      return 'ignored-value'
+    }
+  })
+
+  await new Promise((resolve) => {
+    stream.flush((err) => {
+      plan.equal(err, undefined)
+      plan.equal(flushed, 1)
+      resolve()
+    })
+  })
+
+  await stream.flush()
+  plan.equal(flushed, 2)
+
+  const failingStream = build(function (source) {
+    source.resume()
+  }, {
+    async flush () {
+      throw new Error('async flush failed')
+    }
+  })
+
+  await new Promise((resolve) => {
+    failingStream.flush((err) => {
+      plan.equal(err.message, 'async flush failed')
+      resolve()
+    })
+  })
+
+  await assert.rejects(() => failingStream.flush(), /async flush failed/)
+
+  stream.end()
+  failingStream.end()
+  await plan
+})
+
+test('exposes flush on Duplex wrapper when enablePipelining is true', async (t) => {
+  const plan = tspl(t, { plan: 1 })
+
+  const stream = build(function (source) {
+    const transform = new Transform({
+      objectMode: true,
+      autoDestroy: true,
+      transform (chunk, enc, cb) {
+        cb(null, JSON.stringify(chunk) + '\n')
+      }
+    })
+    pipeline(source, transform, () => {})
+    return transform
+  }, {
+    enablePipelining: true,
+    async flush () {
+      plan.ok('pipelined flush called')
+    }
+  })
+
+  await stream.flush()
+  stream.end()
+  await plan
+})

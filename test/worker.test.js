@@ -370,3 +370,49 @@ test('waits for the pino config when pipelining', async function (t) {
 
   await plan
 })
+
+for (const asyncFlush of [false, true]) {
+  test(`flushes buffered transport data via ThreadStream.flush (asyncFlush=${asyncFlush})`, async function () {
+    const { port1, port2 } = new MessageChannel()
+    const stream = new ThreadStream({
+      filename: join(__dirname, 'fixtures', 'transport-flush.js'),
+      workerData: {
+        port: port1,
+        asyncFlush,
+        delayMs: 25
+      },
+      workerOpts: {
+        transferList: [port1]
+      }
+    })
+
+    const received = []
+    port2.on('message', function (message) {
+      received.push(message.data)
+    })
+
+    const lines = [
+      { level: 30, time: 1617955768092, msg: 'first' },
+      { level: 30, time: 1617955768093, msg: 'second' }
+    ].map(JSON.stringify).join('\n') + '\n'
+
+    stream.write(lines)
+
+    await new Promise((resolve, reject) => {
+      stream.flush((err) => {
+        if (err) {
+          reject(err)
+          return
+        }
+        resolve()
+      })
+    })
+
+    assert.equal(received.length, 2)
+    assert.equal(received[0].msg, 'first')
+    assert.equal(received[1].msg, 'second')
+
+    stream.end()
+    port2.close()
+  })
+}

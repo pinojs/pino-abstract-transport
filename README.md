@@ -78,6 +78,9 @@ stream, it emits the following events:
 * `close(err, cb)` a function that is called to shutdown the transport. It's called both on error and non-error shutdowns.
   It can also return a promise. In this case discard the the `cb` argument.
 
+* `flush(cb)` an optional function that is called to flush buffered data in the transport (for example when `logger.flush()` is invoked on the main thread).
+  It can also return a promise. In this case discard the `cb` argument.
+
 * `parseLine(line)` a function that is used to parse line received from `pino`.
 
 * `expectPinoConfig` a boolean that indicates if the transport expects Pino to add some of its configuration to the stream. Default: `false`.

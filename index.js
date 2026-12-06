@@ -66,6 +66,10 @@ module.exports = function build (fn, opts = {}) {
     }
   }
 
+  if (typeof opts.flush === 'function') {
+    stream.flush = wrapFlush(opts.flush)
+  }
+
   if (opts.expectPinoConfig === true && workerData?.workerData?.pinoWillSendConfig !== true) {
     setImmediate(() => {
       stream.emit('error', new Error('This transport is not compatible with the current version of pino. Please upgrade pino to the latest version.'))
@@ -118,10 +122,39 @@ module.exports = function build (fn, opts = {}) {
       // set it to null to not retain a reference to the promise
       res = null
     } else if (opts.enablePipelining && res) {
-      return Duplex.from({ writable: stream, readable: res })
+      const duplex = Duplex.from({ writable: stream, readable: res })
+      if (stream.flush) {
+        duplex.flush = stream.flush
+      }
+      return duplex
     }
 
     return stream
+  }
+}
+
+function wrapFlush (flush) {
+  return function (cb) {
+    if (typeof cb === 'function') {
+      const promise = flush(cb)
+      if (promise && typeof promise.then === 'function') {
+        promise.then(() => cb(), cb)
+      }
+      return
+    }
+
+    return new Promise((resolve, reject) => {
+      const promise = flush((err) => {
+        if (err) {
+          reject(err)
+          return
+        }
+        resolve()
+      })
+      if (promise && typeof promise.then === 'function') {
+        promise.then(() => resolve(), reject)
+      }
+    })
   }
 }
 

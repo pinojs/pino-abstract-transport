@@ -37,6 +37,21 @@ type BuildOptions = {
   close?: (err: Error, cb: Function) => void | Promise<void>;
 
   /**
+   * `flush(cb)` a function that is called to flush buffered data in the transport.
+   * It can also return a promise. In this case discard the cb argument.
+   *
+   * @example
+   * ```typescript
+   * {
+   *   flush: function (cb) {
+   *     process.nextTick(cb)
+   *   }
+   * }
+   * ```
+   */
+  flush?: (cb: (err?: Error | null) => void) => void | Promise<void>;
+
+  /**
    * `metadata` If set to false, do not add metadata properties to the returned stream
    */
   metadata?: false;

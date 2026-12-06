@@ -36,3 +36,10 @@ expectType<Transform & OnUnknown>(build(async (source) => {}))
 expectType<Transform & OnUnknown>(build((source) => {}, { timeKey: 'timestamp' }))
 expectType<Transform & OnUnknown>(build((source) => {}, { levelKey: 'severity' }))
 expectType<Transform & OnUnknown>(build((source) => {}, { timeKey: 'timestamp', levelKey: 'severity' }))
+
+/**
+ * flush option accepts callback and async functions
+ */
+expectType<Transform & OnUnknown>(build((source) => {}, { flush (cb) { cb() } }))
+expectType<Transform & OnUnknown>(build((source) => {}, { async flush () {} }))
+expectType<Transform>(build((source) => source, { enablePipelining: true, async flush () {} }))

@@ -59,9 +59,8 @@ Create a [`split2`](http://npm.im/split2) instance and returns it.
 This same instance is also passed to the given function, which is called
 synchronously.
 
-If `opts.transform` is `true`, `pino-abstract-transform` will 
-wrap the split2 instance and the returned stream using [`duplexify`](https://www.npmjs.com/package/duplexify),
-so they can be concatenated into multiple transports.
+If `opts.enablePipelining` is `true`, `pino-abstract-transform` will wrap the split2 instance and the returned
+stream using Node.js's `Duplex.from()`, so they can be concatenated into multiple transports.
 
 #### Events emitted
 
